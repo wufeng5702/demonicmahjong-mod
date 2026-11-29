@@ -8,18 +8,51 @@ function Convert-Inline([string]$s) {
     return $s
 }
 
+function Split-Row([string]$line) {
+    return @($line.Trim().Trim('|').Split('|') | ForEach-Object { Convert-Inline $_.Trim() })
+}
+
+function Is-Separator([string]$line) {
+    return $line -match '^\s*\|[\s:|-]+\|\s*$'
+}
+
 $raw = [IO.File]::ReadAllText($In, (New-Object System.Text.UTF8Encoding $false))
 $lines = $raw -split "`r?`n"
 $acc = New-Object System.Collections.Generic.List[string]
 $inCode = $false
 $inList = $false
-foreach ($line in $lines) {
+
+for ($i = 0; $i -lt $lines.Count; $i++) {
+    $line = $lines[$i]
+
     if ($line -match '^\s*```') {
         if ($inCode) { $acc.Add('[/code]'); $inCode = $false }
         else { $acc.Add('[code]'); $inCode = $true }
         continue
     }
     if ($inCode) { $acc.Add($line); continue }
+
+    # Markdown 表格在 Nexus BBCode 里没有对应语法：转成「加粗表头 + 列表」。
+    if ($line -match '^\s*\|' -and ($i + 1) -lt $lines.Count -and (Is-Separator $lines[$i + 1])) {
+        if ($inList) { $acc.Add('[/list]'); $inList = $false }
+        $header = Split-Row $line
+        $i++   # 跳过分隔行
+        $acc.Add("[b]$($header -join ' / ')[/b]")
+        $acc.Add('[list]')
+        while ($i + 1 -lt $lines.Count -and $lines[$i + 1] -match '^\s*\|' -and -not (Is-Separator $lines[$i + 1])) {
+            $i++
+            $cells = Split-Row $lines[$i]
+            $parts = @()
+            for ($j = 1; $j -lt $cells.Count; $j++) {
+                if ($j -lt $header.Count -and $header[$j]) { $parts += "$($header[$j]): $($cells[$j])" }
+                else { $parts += $cells[$j] }
+            }
+            $acc.Add("[*]$($cells[0]) — $($parts -join '；')")
+        }
+        $acc.Add('[/list]')
+        continue
+    }
+
     if ($line -match '^#{1,6}\s+(.*)$') {
         if ($inList) { $acc.Add('[/list]'); $inList = $false }
         $t = Convert-Inline $Matches[1]
