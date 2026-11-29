@@ -1,13 +1,10 @@
 # DemonicMahjong Compatibility — 启动兼容补丁
 
-这是本仓库各 mod 共用的框架兼容补丁，由安装器自动安装。
-安装器会先编译它，再复制到 `BepInEx/patchers/DemonicMahjong.Compatibility.dll`；
-手动 `build.bat` / `install.bat` 也会构建、安装它。
+修复《我在地府打麻将》**月圆奇谭**版本在只装 BepInEx 时也会崩溃的启动问题。它是 BepInEx 的 **Preloader 补丁**（不是普通插件），必须在插件加载之前生效。
 
-## 原因与范围
+## 症状
 
-月圆奇谭更新的游戏使用 Unity `6000.3.21f1`、IL2CPP metadata v39 和 HybridCLR。
-本机干净副本在只安装 BepInEx `be.791`、没有任何插件时也能复现 `0xC0000005`：
+Unity `6000.3.21f1` / IL2CPP metadata v39 / HybridCLR 环境下，即使没有任何插件，也可能启动时崩溃：
 
 ```text
 MetadataCache_GetTypeInfoFromTypeDefinitionIndex_Hook.Hook(Int32)
@@ -15,15 +12,22 @@ Class_FromName_Hook.Hook(...)
 IL2CPPChainloader.SetupUnityLogging()
 ```
 
-HybridCLR 改动了类型句柄路径，Il2CppInterop 1.5.3 的 xref 遍历误把它识别成整数索引函数，
-钩子截断原生指针后导致崩溃。因此补丁在 Preloader 的 `Finalizer()` 中，
-早于 Unity 日志委托和普通插件注册，只移除 `InjectorHelpers.Setup` 中这个钩子的安装调用。
-其他注入和 Harmony 功能不变，不替换框架 DLL、不修改游戏文件。
-相关上游讨论：[Il2CppInterop #260](https://github.com/BepInEx/Il2CppInterop/pull/260)。
+HybridCLR 改动了类型句柄路径，Il2CppInterop 1.5.3 的 xref 遍历误把句柄当成整数索引函数，钩子截断原生指针后导致崩溃。
 
-仅对 **Unity 6.3 + `ScriptingAssemblies.json` 中的 `HybridCLR.Runtime.dll` + Il2CppInterop 1.5.3** 生效。
-普通运行时及未来版本不应用补丁；目标 IL 结构不匹配时拒绝猜测。
-`Class::Init ... using a substitute` 警告不是本次崩溃原因，未为消除警告改动其他原生钩子。
+## 作用范围
+
+补丁只在 Preloader 的 `Finalizer()` 中移除 `InjectorHelpers.Setup` 里那一个钩子的安装调用，其他注入路径和 Harmony 功能都不变；不替换框架 DLL、不修改游戏文件。
+
+仅对 **Unity 6.3 + `ScriptingAssemblies.json` 含 `HybridCLR.Runtime.dll` + Il2CppInterop 1.5.3** 生效。普通运行时或未来版本不会应用补丁；目标 IL 结构不匹配时拒绝猜测。启动日志里的 `Class::Init ... using a substitute` 警告与本次崩溃无关，未为消除它改动其他原生钩子。
+
+## 安装与依赖
+
+- 需要 **BepInEx 6 (IL2CPP, x64)**，建议 `be.791` 或更新版本。
+- 把 `DemonicMahjong.Compatibility.dll` 放进 **`BepInEx\patchers\`**（不是 `plugins\`）。
+- 月圆奇谭版本的其他 Mod 应把本 Mod 设为 **Requirement**，用户安装那些 Mod 时会看到提示。
+- 不要放进 `Custom/Mods`，那是游戏 SDK 目录，BepInEx 不读。
+
+## 验证
 
 启动日志应出现：
 
@@ -32,16 +36,8 @@ HybridCLR detected: incompatible metadata-index hook disabled before Chainloader
 Chainloader startup complete
 ```
 
-## 验证
+只有 `Chainloader initialized` 不算成功；必须看到 `Chainloader startup complete` 且关键程序集完整。
 
-```powershell
-dotnet test Shared.Tests/Shared.Tests.csproj -c Release
-powershell -File tools/tests/installer.Tests.ps1
-dotnet build Compatibility/Compatibility.csproj -c Release -p:GameDir="游戏目录"
-```
+## 卸载
 
-单元测试覆盖运行时识别、只移除目标调用、保留 IL 标签/异常块和拒绝未知布局；
-安装器测试覆盖空/不完整 interop、过期缓存、失败日志、进程崩溃/超时、旧插件恢复和保留 `Custom` 内容。
-实际启动检查必须验证完整程序集和 `Chainloader startup complete`（已自然退出还必须验证退出码），
-完整加载后仅关闭安装器启动的检查进程，不能依赖独立播放器处理 `-quit`。
-不能只看到目录或 `Chainloader initialized` 就判成功。
+删除 `BepInEx\patchers\DemonicMahjong.Compatibility.dll`。只卸载其他 Mod 时可以保留本补丁，避免框架自身再次触发上述崩溃。
