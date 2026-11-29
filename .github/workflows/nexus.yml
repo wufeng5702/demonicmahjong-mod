@@ -23,7 +23,7 @@ concurrency:
 
 env:
   MODS: ScorePreview AutoContinue SLMenuTrigger LingPreview BanLingYongLimit InventoryStats Compatibility
-  UPLOAD_ACTION: 98532f7670c27cbecc78fae03fa3e278147827e2   # v1.0.0-beta.11
+  # upload-action 固定在 v1.0.0-beta.11（见下方 Upload to NexusMods 步骤的 uses）
 
 jobs:
   detect:
@@ -144,7 +144,7 @@ jobs:
       # 草稿页没传过文件时 fileId 还是 0：跳过上传，只留 artifact。
       - name: Upload to NexusMods
         if: needs.detect.outputs.upload == 'true' && steps.meta.outputs.file_id != '0' && steps.meta.outputs.file_id != ''
-        uses: Nexus-Mods/upload-action@${{ env.UPLOAD_ACTION }}
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2
         with:
           api_key: ${{ secrets.NEXUSMODS_API_KEY }}
           file_id: ${{ steps.meta.outputs.file_id }}
