@@ -13,7 +13,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>LingPreview</RootNamespace>
     <AssemblyName>LingPreview</AssemblyName>
-    <Version>0.7.0</Version>
+    <Version>1.0.0</Version>
     <OutputType>Library</OutputType>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
   </PropertyGroup>
@@ -60,7 +60,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\*.cs" />
+    <Compile Include="..\Shared\*.cs" Exclude="..\Shared\GitVersion.cs" />
   </ItemGroup>
 
 </Project>
