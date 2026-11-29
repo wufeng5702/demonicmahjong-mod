@@ -1,9 +1,86 @@
 {
-  "ScorePreview":     { "modId": 47120086204419, "fileId": 8482665, "summary": "对局中在屏幕左上角显示预计得分：计分镜像结算、听牌时按得分列出前三候选。直接读取游戏自身结果，不修改游戏逻辑。" },
-  "AutoContinue":     { "modId": 47120086204420, "fileId": 8482692, "summary": "自动点击公告【继续】与 Boss 战【点击继续】，并提供预战面板快捷键；结算继续与随机模式轮播加速可配。" },
-  "SLMenuTrigger":    { "modId": 47120086204421, "fileId": 8482704, "summary": "牌堆耗尽且玩家分数低于 Boss 时自动暂停游戏，留出 SL 与策略调整时间；按 ESC 打开菜单继续。" },
-  "LingPreview":      { "modId": 47120086204422, "fileId": 8482707, "summary": "幻灵台附牌灵时悬浮显示变换结果：象灵 +2、鼠灵 -2、马灵相邻互换，含完整映射表。" },
-  "BanLingYongLimit": { "modId": 47120086204423, "fileId": 8482710, "summary": "已解锁的四种禁咒稀有度各增加 10 个封禁名额（可配），保留游戏原生收藏与战前设置流程。" },
-  "InventoryStats":   { "modId": 47120086204424, "fileId": 8482719, "summary": "左下角 HUD 显示念灵/牌灵、宝牌/负面宝牌与诅咒遗物合计；默认仅打开背包时显示。" },
-  "Compatibility":    { "modId": 47120086204425, "fileId": 8482956, "summary": "月圆奇谭版本启动兼容补丁：在 Preloader 阶段移除 HybridCLR 下会崩溃的钩子安装，避免 BepInEx 启动崩溃。" }
+  "ScorePreview": {
+    "modId": 47120086204419,
+    "fileId": 8482665,
+    "title": {
+      "zh": "分数预览",
+      "en": "Score Preview"
+    },
+    "summary": {
+      "zh": "对局中在屏幕左上角显示预计得分：计分镜像结算、听牌时按得分列出前三候选。直接读取游戏自身结果，不修改游戏逻辑。",
+      "en": "Shows estimated scores in the top-left corner: mirrors the scoring panel and lists the top three winning-hand predictions. Reads the game's own results without modifying gameplay."
+    }
+  },
+  "AutoContinue": {
+    "modId": 47120086204420,
+    "fileId": 8482692,
+    "title": {
+      "zh": "自动跳过等待环节",
+      "en": "Auto Skip"
+    },
+    "summary": {
+      "zh": "自动点击公告【继续】与 Boss 战【点击继续】，并提供预战面板快捷键；结算继续与随机模式轮播加速可配。",
+      "en": "Auto-clicks the announcement [Continue] and Boss battle [Click Continue] buttons, with pre-battle hotkeys. Result auto-continue and random-roll speed-up are configurable."
+    }
+  },
+  "SLMenuTrigger": {
+    "modId": 47120086204421,
+    "fileId": 8482704,
+    "title": {
+      "zh": "牌堆耗尽自动暂停",
+      "en": "Auto Pause on Empty Deck"
+    },
+    "summary": {
+      "zh": "牌堆耗尽且玩家分数低于 Boss 时自动暂停游戏，留出 SL 与策略调整时间；按 ESC 打开菜单继续。",
+      "en": "Automatically pauses when the tile wall runs out and the player trails the Boss, leaving time for Save/Load or re-planning. Press ESC to open the menu and resume."
+    }
+  },
+  "LingPreview": {
+    "modId": 47120086204422,
+    "fileId": 8482707,
+    "title": {
+      "zh": "幻灵台牌灵提示",
+      "en": "Spirit Altar Tile Preview"
+    },
+    "summary": {
+      "zh": "幻灵台附牌灵时悬浮显示变换结果：象灵 +2、鼠灵 -2、马灵相邻互换，含完整映射表。",
+      "en": "Shows tile transformations on the Spirit Altar: Xiang +2, Shu -2, Ma swaps adjacent numbers, with the full mapping table."
+    }
+  },
+  "BanLingYongLimit": {
+    "modId": 47120086204423,
+    "fileId": 8482710,
+    "title": {
+      "zh": "封禁额度提升",
+      "en": "Increased Ban Quota"
+    },
+    "summary": {
+      "zh": "已解锁的四种禁咒稀有度各增加 10 个封禁名额（可配），保留游戏原生收藏与战前设置流程。",
+      "en": "Adds 10 extra ban slots to each unlocked curse rarity (configurable), keeping the game's original collection and pre-battle flow."
+    }
+  },
+  "InventoryStats": {
+    "modId": 47120086204424,
+    "fileId": 8482719,
+    "title": {
+      "zh": "牌库与遗物统计",
+      "en": "Inventory & Relic Stats"
+    },
+    "summary": {
+      "zh": "左下角 HUD 显示念灵/牌灵、宝牌/负面宝牌与诅咒遗物合计；默认仅打开背包时显示。",
+      "en": "HUD showing counts of spirit-infused tiles, treasure tiles (including cursed ones) and cursed relics. Shown only with the bag open by default."
+    }
+  },
+  "Compatibility": {
+    "modId": 47120086204425,
+    "fileId": 8482956,
+    "title": {
+      "zh": "启动兼容补丁",
+      "en": "Startup Compatibility Patch"
+    },
+    "summary": {
+      "zh": "月圆奇谭版本启动兼容补丁：在 Preloader 阶段移除 HybridCLR 下会崩溃的钩子安装，避免 BepInEx 启动崩溃。",
+      "en": "Startup compatibility patch for the Moon Festival update: removes a HybridCLR hook that crashes BepInEx on Unity 6.3."
+    }
+  }
 }

@@ -86,7 +86,8 @@ jobs:
           echo "mod_id=$($entry.modId)" >> $env:GITHUB_OUTPUT
           echo "file_id=$($entry.fileId)" >> $env:GITHUB_OUTPUT
           echo "zip=${{ matrix.mod }}-$ver.zip" >> $env:GITHUB_OUTPUT
-          echo "summary=$($entry.summary)" >> $env:GITHUB_OUTPUT
+          # Nexus 的 summary 只有一个字段：中英文拼在一起（标题需网页手动改，API 不支持）。
+          echo "summary=$($entry.summary.zh) | $($entry.summary.en)" >> $env:GITHUB_OUTPUT
 
       - name: Fetch pinned build deps
         shell: bash
