@@ -52,3 +52,8 @@ hud -> 计分: 150 x 6 x 2.25 = 2025 ...
 ## 卸载
 
 删除 `BepInEx\plugins\ScorePreview.dll` 和 `ScorePreview.yml`；Compatibility 补丁是单独发布的 Mod，按需单独卸载。
+
+## 源码与反馈
+
+- [GitHub 仓库](https://github.com/wufeng5702/demonicmahjong-mod)
+- [提交 Issue](https://github.com/wufeng5702/demonicmahjong-mod/issues)

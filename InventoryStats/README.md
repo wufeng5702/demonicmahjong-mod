@@ -40,3 +40,8 @@ fontsize: 24     # 字体大小 8–96
 ## 卸载
 
 删除 `BepInEx\plugins\InventoryStats.dll` 和 `InventoryStats.yml`。
+
+## 源码与反馈
+
+- [GitHub 仓库](https://github.com/wufeng5702/demonicmahjong-mod)
+- [提交 Issue](https://github.com/wufeng5702/demonicmahjong-mod/issues)

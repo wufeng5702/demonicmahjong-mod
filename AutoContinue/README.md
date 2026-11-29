@@ -59,3 +59,8 @@ AutoContinue: prewar jump -> random card index=9/9
 ## 卸载
 
 删除 `BepInEx\plugins\AutoContinue.dll` 和 `AutoContinue.yml`。
+
+## 源码与反馈
+
+- [GitHub 仓库](https://github.com/wufeng5702/demonicmahjong-mod)
+- [提交 Issue](https://github.com/wufeng5702/demonicmahjong-mod/issues)

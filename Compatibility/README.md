@@ -41,3 +41,8 @@ Chainloader startup complete
 ## 卸载
 
 删除 `BepInEx\patchers\DemonicMahjong.Compatibility.dll`。只卸载其他 Mod 时可以保留本补丁，避免框架自身再次触发上述崩溃。
+
+## 源码与反馈
+
+- [GitHub 仓库](https://github.com/wufeng5702/demonicmahjong-mod)
+- [提交 Issue](https://github.com/wufeng5702/demonicmahjong-mod/issues)

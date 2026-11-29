@@ -44,3 +44,8 @@ Game resumed by other means. Restored TimeScale=1. Cooldown 2s.
 ## 卸载
 
 删除 `BepInEx\plugins\SLMenuTrigger.dll` 和 `SLMenuTrigger.yml`。Mod 卸载时会自动恢复 `TimeScale=1`。
+
+## 源码与反馈
+
+- [GitHub 仓库](https://github.com/wufeng5702/demonicmahjong-mod)
+- [提交 Issue](https://github.com/wufeng5702/demonicmahjong-mod/issues)

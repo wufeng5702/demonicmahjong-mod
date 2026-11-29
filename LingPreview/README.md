@@ -67,3 +67,8 @@ ling -> 象灵 … | ▶ 北风  →  南风
 ## 卸载
 
 删除 `BepInEx\plugins\LingPreview.dll` 和 `LingPreview.yml`。
+
+## 源码与反馈
+
+- [GitHub 仓库](https://github.com/wufeng5702/demonicmahjong-mod)
+- [提交 Issue](https://github.com/wufeng5702/demonicmahjong-mod/issues)
