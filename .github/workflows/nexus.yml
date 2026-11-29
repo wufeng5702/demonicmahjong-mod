@@ -123,7 +123,7 @@ jobs:
           Compress-Archive -Path "$stage/*" -DestinationPath '${{ steps.meta.outputs.zip }}' -Force
 
       - name: Upload package artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.mod }}-${{ steps.meta.outputs.version }}
           path: ${{ steps.meta.outputs.zip }}
