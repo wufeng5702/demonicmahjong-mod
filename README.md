@@ -5,14 +5,14 @@
 
 ## 包含的 Mod
 
-| Mod | 功能                     | 说明 |
-| --- |------------------------| --- |
-| **ScorePreview** | 对局左上角实时多行**分数预览**      | `计分: 底分 x 番数 x 倍率 = 预计分`；领取计分按钮 / 听牌面板 / 结算面板的实时数据 |
-| **AutoContinue** | 自动跳过「等玩家点一下」的环节        | 自动点公告【继续】进入大厅、自动点 Boss 战【点击继续】进入对局、随机模式跳过角色轮播动画、预战面板快捷键（直跳随机角色/开始游戏） |
-| **SLMenuTrigger** | 牌堆耗尽且对局分数低于 Boss 时自动暂停游戏 | 给予玩家手动执行 SL 的时间；默认开启，可通过 `SLMenuTrigger.yml` 关闭 |
-| **LingPreview** | 幻灵台附牌灵时提示**变换效果**      | 象/鼠/马灵逐牌对照（`东风 → 西风`）；只在幻灵台出现 |
-| **BanLingYongLimit** | 提高封禁灵俑额度 | 已解锁的四种禁咒各额外增加 **10**，通过 `count` 配置 |
-| **InventoryStats** | 牌库与遗物统计 HUD | 念灵＋牌灵和宝牌均显示 `总数(负面数)`，另显示诅咒遗物数；默认仅背包显示 |
+| Mod                  | 功能                                       | 说明                                                         | nexusmods ID |
+| -------------------- | ------------------------------------------ | ------------------------------------------------------------ | ------------ |
+| **ScorePreview**     | 对局左上角实时多行**分数预览**             | `计分: 底分 x 番数 x 倍率 = 预计分`；领取计分按钮 / 听牌面板 / 结算面板的实时数据 | 3            |
+| **AutoContinue**     | 自动跳过「等玩家点一下」的环节             | 自动点公告【继续】进入大厅、自动点 Boss 战【点击继续】进入对局、随机模式跳过角色轮播动画、预战面板快捷键（直跳随机角色/开始游戏） | 4            |
+| **SLMenuTrigger**    | 牌堆耗尽且对局分数低于 Boss 时自动暂停游戏 | 给予玩家手动执行 SL 的时间；默认开启，可通过 `SLMenuTrigger.yml` 关闭 | 5            |
+| **LingPreview**      | 幻灵台附牌灵时提示**变换效果**             | 象/鼠/马灵逐牌对照（`东风 → 西风`）；只在幻灵台出现          | 6            |
+| **BanLingYongLimit** | 提高封禁灵俑额度                           | 已解锁的四种禁咒各额外增加 **10**，通过 `count` 配置         | 7            |
+| **InventoryStats**   | 牌库与遗物统计 HUD                         | 念灵＋牌灵和宝牌均显示 `总数(负面数)`，另显示诅咒遗物数；默认仅背包显示 | 8            |
 
 各自的详细文档见：
 - [ScorePreview/README.md](ScorePreview/README.md)
@@ -184,7 +184,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File install_mods.ps1 -Update
 
 更新器从临时目录调用**新版安装器**，结束后清理下载文件；会保留当前 Git/解压项目目录及 `.env`。
 需要更新项目源码时，下载新版 Release，或在干净的 Git 工作区切换到 `main` 后执行 `git pull --ff-only`。
-更新渠道使用 GitHub **Release**；仅合并代码不会发布新版本，需推送 `vX.Y.Z` 标签触发打包。
+源码包更新渠道使用 GitHub **Release**；仅合并代码不会发布新版本，需推送 `vX.Y.Z` 标签触发打包。
+各 Mod 单独发布到 NexusMods（含单独发布的启动兼容补丁 Compatibility）：用
+`tools/set-mod-version.ps1 <Mod> <版本>` 提升 `<Mod>/GitVersion.cs` 后合入 `main`，`nexus.yml` 只同步版本变了的 Mod
+（ID 见上表，file ID 记录在 `.github/workflows/nexus/nexus-mods.json`）。Nexus 版把 Compatibility 设为 Requirement，包内不再附带它。
 
 ### 月圆奇谭更新 / `Custom` 目录
 

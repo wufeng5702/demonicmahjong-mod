@@ -27,8 +27,17 @@
 `<Compile Include="..\Shared\*.cs" />` 引入，其中只有 `TransformPath` 依赖 UnityEngine。
 纯函数另有 `Shared.Tests/`（xunit，net8.0，不依赖 interop），见下「验证口径」。
 
-**版本号唯一事实源是 `Shared/GitVersion.cs`**：各 Mod 和 Compatibility 的 `<Version>` 必须与它一致，
-release.yml 发版时把 tag 写进两者（tag 格式 `vX.Y.Z`），本地改版本用 `set-version.ps1`（不入库）。
+**版本双轨**：`Shared/GitVersion.cs` 只代表源码包 / 安装器 `-Update` 的版本，由 `vX.Y.Z` tag 在
+release.yml 里写入，本地用 `set-version.ps1`。各 Mod 自己的版本在 `<Mod>/GitVersion.cs`（初值 1.0.0，
+不带 v），`<Mod>/<Mod>.csproj` 的 `<Version>` 同值，由 `tools/set-mod-version.ps1 <Mod> <版本>` 同步。
+`nexus.yml` 在 push 到 main 时比较 `<Mod>/GitVersion.cs` 的版本，只构建 / 上传版本变了的 Mod 到
+NexusMods（共 7 个，含单独发布的 Compatibility）；`.github/workflows/nexus/nexus-mods.json` 存 `modId` / `fileId`
+（草稿页手工首传后填 `fileId`）。Compatibility 是 Preloader patcher，单独成包放 `BepInEx/patchers/`，
+其余 6 个 Mod 的 zip 只放 `BepInEx/plugins/`，Nexus 页面把它设为 Requirement。
+CI 编译用的 interop 来自 `build-deps-v1` Release 资产（`NEXUS_BUILD_DEPS_SHA256` 校验），不在仓库里。
+各插件 csproj 已从 `..\Shared\*.cs` 中排除 `GitVersion.cs`，避免与自己的版本类重名。
+`nexus.yml` 版本 bump 时还会用 `tools/md2bb.ps1` 把 `<Mod>/README.md` 转成 BBCode，
+连同同一个 JSON 里的 `summary` 字段一起 `PATCH /v3/mods/{modId}` 同步描述（summary 只写不读）。
 
 个人路径全部走 `.env`（仓库根 `mod/.env`，已 gitignore）：`DEMONIC_MAHJONG_DIR`。
 日志：`%DEMONIC_MAHJONG_DIR%\BepInEx\LogOutput.log`。

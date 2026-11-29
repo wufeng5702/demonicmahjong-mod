@@ -1,0 +1,189 @@
+name: Sync Mods to NexusMods
+
+# 按 Mod 独立版本发版：push 到 main 时，只有 GitVersion.cs 版本变了的 Mod 会被构建/上传。
+# 首次上传（草稿页还没有 file_id）请用 workflow_dispatch 勾选 force_all 生成 artifact，
+# 手工传一次到 Nexus 页拿到 file_id 填进 .github/workflows/nexus/nexus-mods.json，之后版本 bump 即全自动。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force_all:
+        description: '构建全部 Mod 为 artifact，但不上传到 Nexus（首次手工上传用）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-sync
+  cancel-in-progress: false
+
+env:
+  MODS: ScorePreview AutoContinue SLMenuTrigger LingPreview BanLingYongLimit InventoryStats Compatibility
+  UPLOAD_ACTION: 98532f7670c27cbecc78fae03fa3e278147827e2   # v1.0.0-beta.11
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      mods: ${{ steps.pick.outputs.mods }}
+      before: ${{ steps.pick.outputs.before }}
+      upload: ${{ steps.pick.outputs.upload }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Pick changed mods
+        id: pick
+        shell: bash
+        run: |
+          set -e
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "${BEFORE//0/}" = "" ]; then BEFORE="$(git rev-parse HEAD~1)"; fi
+
+          changed=""
+          for m in $MODS; do
+            old="$(git show "$BEFORE:$m/GitVersion.cs" 2>/dev/null | sed -n 's/.*Version = "\([^"]*\)".*/\1/p' || true)"
+            new="$(sed -n 's/.*Version = "\([^"]*\)".*/\1/p' "$m/GitVersion.cs")"
+            if [ "$old" != "$new" ]; then changed="$changed $m"; fi
+          done
+
+          if [ "${{ inputs.force_all }}" = "true" ]; then changed=" $MODS"; fi
+
+          # 输出 JSON 数组给 matrix，逗号分隔串给人看
+          json="$(printf '%s\n' $changed | jq -R . | jq -s -c 'map(select(length > 0))')"
+          echo "mods=$json" >> "$GITHUB_OUTPUT"
+          echo "before=$BEFORE" >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.force_all }}" = "true" ]; then echo "upload=false" >> "$GITHUB_OUTPUT"
+          else echo "upload=true" >> "$GITHUB_OUTPUT"; fi
+          echo "changed:${changed:-（无）} before=$BEFORE"
+
+  build-upload:
+    needs: detect
+    if: needs.detect.outputs.mods != '[]'
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mod: ${{ fromJSON(needs.detect.outputs.mods) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Read mod metadata
+        id: meta
+        shell: pwsh
+        run: |
+          $ver = (Get-Content '${{ matrix.mod }}/GitVersion.cs' -Raw) -replace '(?s).*Version = "([^"]+)".*','$1'
+          $ids = Get-Content '.github/workflows/nexus/nexus-mods.json' -Raw | ConvertFrom-Json
+          $entry = $ids.'${{ matrix.mod }}'
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+          echo "mod_id=$($entry.modId)" >> $env:GITHUB_OUTPUT
+          echo "file_id=$($entry.fileId)" >> $env:GITHUB_OUTPUT
+          echo "zip=${{ matrix.mod }}-$ver.zip" >> $env:GITHUB_OUTPUT
+          echo "summary=$($entry.summary)" >> $env:GITHUB_OUTPUT
+
+      - name: Fetch pinned build deps
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download build-deps-v1 --repo "${GITHUB_REPOSITORY}" --pattern 'build-deps.zip' --dir . --clobber
+          echo "${{ vars.NEXUS_BUILD_DEPS_SHA256 }}  build-deps.zip" | sha256sum -c -
+
+      - name: Extract build deps
+        shell: pwsh
+        run: Expand-Archive -Path build-deps.zip -DestinationPath fake-game -Force
+
+      - name: Build mod
+        shell: pwsh
+        run: |
+          $game = Join-Path $pwd 'fake-game'
+          dotnet build '${{ matrix.mod }}/${{ matrix.mod }}.csproj' -c Release -p:GameDir=$game --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package single mod
+        shell: pwsh
+        run: |
+          $stage = 'stage'
+          if ('${{ matrix.mod }}' -eq 'Compatibility') {
+            New-Item -ItemType Directory -Force "$stage/BepInEx/patchers" | Out-Null
+            Copy-Item 'Compatibility/bin/Release/DemonicMahjong.Compatibility.dll' "$stage/BepInEx/patchers/"
+          } else {
+            New-Item -ItemType Directory -Force "$stage/BepInEx/plugins" | Out-Null
+            Copy-Item '${{ matrix.mod }}/bin/Release/${{ matrix.mod }}.dll' "$stage/BepInEx/plugins/"
+          }
+          Copy-Item '${{ matrix.mod }}/README.md' "$stage/"
+          Compress-Archive -Path "$stage/*" -DestinationPath '${{ steps.meta.outputs.zip }}' -Force
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.mod }}-${{ steps.meta.outputs.version }}
+          path: ${{ steps.meta.outputs.zip }}
+
+      - name: Generate changelog
+        id: changelog
+        if: needs.detect.outputs.upload == 'true'
+        shell: bash
+        run: |
+          {
+            echo 'changelog<<EOF'
+            git log '${{ needs.detect.outputs.before }}..${{ github.sha }}' --no-merges \
+              --pretty=format:'- %s' -- '${{ matrix.mod }}' Shared
+            echo
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      # 草稿页没传过文件时 fileId 还是 0：跳过上传，只留 artifact。
+      - name: Upload to NexusMods
+        if: needs.detect.outputs.upload == 'true' && steps.meta.outputs.file_id != '0' && steps.meta.outputs.file_id != ''
+        uses: Nexus-Mods/upload-action@${{ env.UPLOAD_ACTION }}
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ steps.meta.outputs.file_id }}
+          mod_id: ${{ steps.meta.outputs.mod_id }}
+          filename: ${{ steps.meta.outputs.zip }}
+          display_name: ${{ matrix.mod }} v${{ steps.meta.outputs.version }}
+          version: ${{ steps.meta.outputs.version }}
+          category: main
+          # 同一 file_id 下新增版本；不显式设 primary 的话 API 默认 false，mod 管理器可能拿不到新版本
+          primary_mod_manager_download: true
+          allow_mod_manager_download: true
+          changelog: ${{ steps.changelog.outputs.changelog }}
+          update_mod_version: true
+          archive_existing_version: true
+
+      - name: Reminder
+        if: needs.detect.outputs.upload == 'true' && (steps.meta.outputs.file_id == '0' || steps.meta.outputs.file_id == '')
+        shell: bash
+        run: echo "::warning::${{ matrix.mod }} 的 fileId 还是 0 —— 请手工首传后填 .github/workflows/nexus/nexus-mods.json"
+
+      # 版本 bump 时顺带同步描述：README.md -> BBCode，PATCH /v3/mods/{modId}。
+      # summary 只写不读，本地源在 .github/workflows/nexus/nexus-mods.json 的 summary 字段。
+      - name: Sync Nexus description
+        if: steps.meta.outputs.mod_id != '0' && steps.meta.outputs.mod_id != ''
+        shell: pwsh
+        run: |
+          & 'tools/md2bb.ps1' -In '${{ matrix.mod }}/README.md' -Out 'description.bbcode'
+          $desc = [IO.File]::ReadAllText('description.bbcode', (New-Object System.Text.UTF8Encoding $false))
+          $body = @{
+            summary = '${{ steps.meta.outputs.summary }}'
+            description = $desc
+          } | ConvertTo-Json -Compress
+          $headers = @{
+            apikey = '${{ secrets.NEXUSMODS_API_KEY }}'
+            'Content-Type' = 'application/json'
+            'User-Agent' = 'OpenCode'
+          }
+          $resp = Invoke-WebRequest -Method Patch `
+            -Uri "https://api.nexusmods.com/v3/mods/${{ steps.meta.outputs.mod_id }}" `
+            -Headers $headers -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60
+          if ([int]$resp.StatusCode -lt 200 -or [int]$resp.StatusCode -ge 300) { throw "PATCH failed: $($resp.StatusCode)" }
+          "description synced: $($desc.Length) chars"
