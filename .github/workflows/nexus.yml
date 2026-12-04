@@ -166,14 +166,23 @@ jobs:
         shell: bash
         run: echo "::warning::${{ matrix.mod }} 的 fileId 还是 0 —— 请手工首传后填 .github/workflows/nexus/nexus-mods.json"
 
-      # 版本 bump 时顺带同步描述：README.md -> BBCode，PATCH /v3/mods/{modId}。
+      # 版本 bump 时顺带同步描述：中文 README + 英文 README -> BBCode（中间用 [line] 分隔）。
       # summary 只写不读，本地源在 .github/workflows/nexus/nexus-mods.json 的 summary 字段。
       - name: Sync Nexus description
         if: steps.meta.outputs.mod_id != '0' && steps.meta.outputs.mod_id != ''
         shell: pwsh
         run: |
-          & 'tools/md2bb.ps1' -In '${{ matrix.mod }}/README.md' -Out 'description.bbcode'
-          $desc = [IO.File]::ReadAllText('description.bbcode', (New-Object System.Text.UTF8Encoding $false))
+          $utf8 = New-Object System.Text.UTF8Encoding $false
+          & 'tools/md2bb.ps1' -In '${{ matrix.mod }}/README.md' -Out 'description_zh.bbcode'
+          $zh = [IO.File]::ReadAllText('description_zh.bbcode', $utf8)
+          $enPath = '${{ matrix.mod }}/README.en.md'
+          if (Test-Path $enPath) {
+            & 'tools/md2bb.ps1' -In $enPath -Out 'description_en.bbcode'
+            $en = [IO.File]::ReadAllText('description_en.bbcode', $utf8)
+            $desc = $zh + "`n`n[line]`n`n" + $en
+          } else {
+            $desc = $zh
+          }
           $body = @{
             summary = '${{ steps.meta.outputs.summary }}'
             description = $desc

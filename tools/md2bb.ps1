@@ -25,6 +25,9 @@ $inList = $false
 for ($i = 0; $i -lt $lines.Count; $i++) {
     $line = $lines[$i]
 
+    # 顶部语言切换行只给 GitHub 用，Nexus 描述里跳过（相对链接也打不开）。
+    if ($line -match '^\s*\[[^\]]+\]\([^)]*README[^)]*\.md\)\s*\|\s*\[[^\]]+\]\([^)]*README[^)]*\.md\)\s*$') { continue }
+
     if ($line -match '^\s*```') {
         if ($inCode) { $acc.Add('[/code]'); $inCode = $false }
         else { $acc.Add('[code]'); $inCode = $true }
