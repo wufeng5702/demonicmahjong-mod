@@ -35,7 +35,7 @@ debug: false    # true = log diagnostics (enable when tracking down reading issu
 
 - Requires **BepInEx 6 (IL2CPP, x64)**; `be.791` or newer recommended.
 - Put `ScorePreview.dll` in `BepInEx\plugins\`.
-- The "月圆奇谭" edition also requires the separately released **Compatibility** startup patch: put `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\` (otherwise startup may crash).
+- The Full Moon Fable edition also requires the separately released **Compatibility** startup patch: put `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\` (otherwise startup may crash).
 - No known conflicts with other mods from this repository.
 
 ## Troubleshooting
@@ -43,7 +43,7 @@ debug: false    # true = log diagnostics (enable when tracking down reading issu
 Check `BepInEx\LogOutput.log`:
 
 ```
-[ScorePreview] v<版本> loaded
+[ScorePreview] v<version> loaded
 ScoreHud active yoffset=0.1 fontsize=24 debug=False
 Diag: uiFanMin=15 from [15,16]        # win fan taken from the tenpai panel
 hud -> 计分: 150 x 6 x 2.25 = 2025 ...

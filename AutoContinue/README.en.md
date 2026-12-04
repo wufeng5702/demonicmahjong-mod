@@ -44,13 +44,13 @@ start_game_key: Space
 
 - Requires **BepInEx 6 (IL2CPP, x64)**; `be.791` or newer recommended.
 - Put `AutoContinue.dll` in `BepInEx\plugins\`.
-- The "月圆奇谭" edition also requires the separately released **Compatibility** startup patch: put `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\`.
+- The Full Moon Fable edition also requires the separately released **Compatibility** startup patch: put `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\`.
 - No known conflicts with `ScorePreview`, `SLMenuTrigger`, or other mods from this repository.
 
 ## Troubleshooting
 
 ```
-[AutoContinue] v<版本> loaded
+[AutoContinue] v<version> loaded
 AutoContinue cfg: announce=True/d=2 battle=True/d=1 result=False/d=5 ...
 AutoContinue: clicked Battle btn=... text=[点击继续]
 AutoContinue: prewar jump -> random card index=9/9

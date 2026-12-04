@@ -1,8 +1,8 @@
 [中文](README.md) | [English](README.en.md)
 
-# DemonicMahjong Mods — BepInEx mods for 我在地府打麻将
+# DemonicMahjong Mods — BepInEx mods for Demonic Mahjong
 
-A collection of **BepInEx 6 (IL2CPP, x64)** mods for 《我在地府打麻将》 — score previews, input helpers, spirit-altar hints and inventory statistics.
+A collection of **BepInEx 6 (IL2CPP, x64)** mods for *Demonic Mahjong* — score previews, input helpers, spirit-altar hints and inventory statistics.
 
 > The score preview reads the game's own results but is **not guaranteed** to match the final settlement.
 
@@ -10,13 +10,13 @@ A collection of **BepInEx 6 (IL2CPP, x64)** mods for 《我在地府打麻将》
 
 | Mod | Description | Details |
 | --- | --- | --- |
-| **ScorePreview** | Live multi-line **score preview** in the top-left corner | `Score: base x fan x multiplier = estimated`; reads the score button, ting panel and settlement panel |
-| **AutoContinue** | Skips the "click once" steps | Announcement [Continue], Boss battle [Click Continue], random character roll speed-up, pre-battle hotkeys |
-| **SLMenuTrigger** | Auto-pauses when the tile wall runs out and the player trails the Boss | Leaves time for Save/Load; enabled by default, configurable in `SLMenuTrigger.yml` |
-| **LingPreview** | Shows **tile transformations** on the Spirit Altar | Xiang/Shu/Ma spirit per-tile comparison (e.g. `East Wind → West Wind`); Spirit Altar only |
-| **BanLingYongLimit** | Raises the ban quota | Adds **10** to each unlocked curse rarity, configurable with `count` |
-| **InventoryStats** | Inventory and relic statistics HUD | Shows `total(negative)` for spirit/treasure tiles plus cursed relic count; bag-only by default |
-| **Compatibility** | Startup compatibility patch (required for the Moon Festival update) | Prevents BepInEx from crashing on Unity 6.3 + HybridCLR; handled by the installer |
+| **ScorePreview**<br>[README.en.md](ScorePreview/README.en.md) | Live multi-line **score preview** in the top-left corner | `Score: base x fan x multiplier = estimated`; reads the score button, ting panel and settlement panel |
+| **AutoContinue**<br>[README.en.md](AutoContinue/README.en.md) | Skips the "click once" steps | Announcement [Continue], Boss battle [Click Continue], random character roll speed-up, pre-battle hotkeys |
+| **SLMenuTrigger**<br>[README.en.md](SLMenuTrigger/README.en.md) | Auto-pauses when the tile wall runs out and the player trails the Boss | Leaves time for Save/Load; enabled by default, configurable in `SLMenuTrigger.yml` |
+| **LingPreview**<br>[README.en.md](LingPreview/README.en.md) | Shows **tile transformations** on the Spirit Altar | Xiang/Shu/Ma spirit per-tile comparison (e.g. `East Wind → West Wind`); Spirit Altar only |
+| **BanLingYongLimit**<br>[README.en.md](BanLingYongLimit/README.en.md) | Raises the ban quota | Adds **10** to each unlocked curse rarity, configurable with `count` |
+| **InventoryStats**<br>[README.en.md](InventoryStats/README.en.md) | Inventory and relic statistics HUD | Shows `total(negative)` for spirit/treasure tiles plus cursed relic count; bag-only by default |
+| **Compatibility**<br>[README.en.md](Compatibility/README.en.md) | Startup compatibility patch (required for the Full Moon Fable update) | Prevents BepInEx from crashing on Unity 6.3 + HybridCLR; handled by the installer |
 
 ## Quick start
 
@@ -35,9 +35,9 @@ The installer automatically detects the game directory, installs/upgrades BepInE
 
 ## In game
 
-- Mods go to `游戏\BepInEx\plugins\`; the compatibility patch goes to `游戏\BepInEx\patchers\`.
+- Mods go to `<GameFolder>\BepInEx\plugins\`; the compatibility patch goes to `<GameFolder>\BepInEx\patchers\`.
 - Each mod creates `BepInEx\plugins\<Mod>.yml` on first run. Restart the game after editing.
-- If a mod does nothing or shows wrong numbers, check its README "Troubleshooting" section and `游戏\BepInEx\LogOutput.log`.
+- If a mod does nothing or shows wrong numbers, check its README "Troubleshooting" section and `<GameFolder>\BepInEx\LogOutput.log`.
 
 ### Linux (Proton)
 
@@ -50,7 +50,7 @@ install_mods.bat -u                      :: remove installed mod DLLs and config
 install_mods.bat -u -RemoveBepInEx       :: also remove BepInEx and its prerequisites
 ```
 
-Or delete `游戏\BepInEx\plugins\*.dll` (and the matching yml files) manually. The game itself is never modified.
+Or delete `<GameFolder>\BepInEx\plugins\*.dll` (and the matching yml files) manually. The game itself is never modified.
 
 ## Check & update
 
@@ -70,7 +70,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File install_mods.ps1 -Update
 Please include:
 
 1. **Mod version** from the startup log (e.g. `[SLMenuTrigger] v<version>`)
-2. **Log file**: `游戏目录\BepInEx\LogOutput.log` (relevant section or the whole file)
+2. **Log file**: `<GameFolder>\BepInEx\LogOutput.log` (relevant section or the whole file)
 3. **Reproduction steps**: what you did, expected result, actual result
 
 ## More documentation
