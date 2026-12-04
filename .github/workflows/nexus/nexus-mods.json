@@ -79,8 +79,8 @@
       "en": "Startup Compatibility Patch"
     },
     "summary": {
-      "zh": "月圆奇谭版本启动兼容补丁：在 Preloader 阶段移除 HybridCLR 下会崩溃的钩子安装，避免 BepInEx 启动崩溃。",
-      "en": "Startup compatibility patch for the Full Moon Fable update: removes a HybridCLR hook that crashes BepInEx on Unity 6.3."
+      "zh": "DLC 月圆奇谭 版本启动兼容补丁：在 Preloader 阶段移除 HybridCLR 下会崩溃的钩子安装，避免 BepInEx 启动崩溃。",
+      "en": "Startup compatibility patch for `DLC the Full Moon Fable` update: removes a HybridCLR hook that crashes BepInEx on Unity 6.3."
     }
   }
 }

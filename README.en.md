@@ -16,7 +16,7 @@ A collection of **BepInEx 6 (IL2CPP, x64)** mods for *Demonic Mahjong* — score
 | **LingPreview**<br>[README.en.md](LingPreview/README.en.md) | Shows **tile transformations** on the Spirit Altar | Xiang/Shu/Ma spirit per-tile comparison (e.g. `East Wind → West Wind`); Spirit Altar only |
 | **BanLingYongLimit**<br>[README.en.md](BanLingYongLimit/README.en.md) | Raises the ban quota | Adds **10** to each unlocked curse rarity, configurable with `count` |
 | **InventoryStats**<br>[README.en.md](InventoryStats/README.en.md) | Inventory and relic statistics HUD | Shows `total(negative)` for spirit/treasure tiles plus cursed relic count; bag-only by default |
-| **Compatibility**<br>[README.en.md](Compatibility/README.en.md) | Startup compatibility patch (required for the Full Moon Fable update) | Prevents BepInEx from crashing on Unity 6.3 + HybridCLR; handled by the installer |
+| **Compatibility**<br>[README.en.md](Compatibility/README.en.md) | Startup compatibility patch (required for the DLC the Full Moon Fable update) | Prevents BepInEx from crashing on Unity 6.3 + HybridCLR; handled by the installer |
 
 ## Quick start
 
