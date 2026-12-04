@@ -1,3 +1,5 @@
+[中文](README.md) | [English](README.en.md)
+
 # InventoryStats — 牌库与遗物统计
 
 在屏幕左侧显示三项合计，默认只在打开背包 / 地图时出现：

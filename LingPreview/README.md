@@ -1,3 +1,5 @@
+[中文](README.md) | [English](README.en.md)
+
 # LingPreview — 幻灵台牌灵提示
 
 在**幻灵台**附牌灵时，用悬浮面板直接告诉你「这个牌灵会把牌变成什么」，不用自己心算。

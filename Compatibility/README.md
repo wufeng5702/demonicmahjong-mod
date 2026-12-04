@@ -1,3 +1,5 @@
+[中文](README.md) | [English](README.en.md)
+
 # DemonicMahjong Compatibility — 启动兼容补丁
 
 修复《我在地府打麻将》**月圆奇谭**版本在只装 BepInEx 时也会崩溃的启动问题。它是 BepInEx 的 **Preloader 补丁**（不是普通插件），必须在插件加载之前生效。
