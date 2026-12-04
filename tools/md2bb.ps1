@@ -1,4 +1,4 @@
-param([string]$In, [string]$Out)
+﻿param([string]$In, [string]$Out)
 
 function Convert-Inline([string]$s) {
     $s = $s -replace '!\[([^\]]*)\]\(([^)]+)\)', '[img]$2[/img]'
