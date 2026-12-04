@@ -35,7 +35,7 @@ debug: false    # true = log diagnostics (enable when tracking down reading issu
 
 - Requires **BepInEx 6 (IL2CPP, x64)**; `be.791` or newer recommended.
 - Put `ScorePreview.dll` in `BepInEx\plugins\`.
-- The Moon Festival edition also requires the separately released **Compatibility** startup patch: put `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\` (otherwise startup may crash).
+- The Full Moon Fable edition also requires the separately released **Compatibility** startup patch: put `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\` (otherwise startup may crash).
 - No known conflicts with other mods from this repository.
 
 ## Troubleshooting

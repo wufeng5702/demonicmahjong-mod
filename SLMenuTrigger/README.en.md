@@ -29,7 +29,7 @@ fontsize: 24     # on-screen message font size
 
 - Requires **BepInEx 6 (IL2CPP, x64)**; `be.791` or newer recommended.
 - Put `SLMenuTrigger.dll` in `BepInEx\plugins\`.
-- The Moon Festival edition also requires the separately released **Compatibility** startup patch: put `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\`.
+- The Full Moon Fable edition also requires the separately released **Compatibility** startup patch: put `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\`.
 - No known conflicts with `ScorePreview`, `AutoContinue`, or other mods from this repository.
 
 ## Troubleshooting

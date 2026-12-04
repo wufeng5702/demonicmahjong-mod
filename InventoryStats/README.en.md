@@ -26,7 +26,7 @@ If the window is too small, the HUD scales down proportionally to keep all three
 
 - Requires **BepInEx 6 (IL2CPP, x64)**; `be.791` or newer is recommended.
 - Place `InventoryStats.dll` in `BepInEx\plugins\`.
-- The Moon Festival version also needs the separately released **Compatibility** startup patch: place `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\`.
+- The Full Moon Fable version also needs the separately released **Compatibility** startup patch: place `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\`.
 - No known conflicts with other mods in this repository.
 
 ## Troubleshooting

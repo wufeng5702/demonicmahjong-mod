@@ -34,7 +34,7 @@ Non-integer values or values out of integer range fall back to `10`; the sum is 
 
 - Requires **BepInEx 6 (IL2CPP, x64)**; `be.791` or newer is recommended.
 - Place `BanLingYongLimit.dll` in `BepInEx\plugins\`.
-- The Moon Festival version also needs the separately released **Compatibility** startup patch: place `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\`.
+- The Full Moon Fable version also needs the separately released **Compatibility** startup patch: place `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\`.
 
 ## Troubleshooting
 

@@ -2,7 +2,7 @@
 
 # DemonicMahjong Compatibility — Startup Compatibility Patch
 
-Fixes a startup crash in the **Moon Festival** version of *Demonic Mahjong* that occurs even with BepInEx installed alone. It is a BepInEx **Preloader patch** (not a regular plugin) and must take effect before plugins are loaded.
+Fixes a startup crash in the **Full Moon Fable** version of *Demonic Mahjong* that occurs even with BepInEx installed alone. It is a BepInEx **Preloader patch** (not a regular plugin) and must take effect before plugins are loaded.
 
 ## Symptoms
 
@@ -26,7 +26,7 @@ It only applies under **Unity 6.3 + `ScriptingAssemblies.json` containing `Hybri
 
 - Requires **BepInEx 6 (IL2CPP, x64)**; `be.791` or newer is recommended.
 - Place `DemonicMahjong.Compatibility.dll` in **`BepInEx\patchers\`** (not `plugins\`).
-- Other mods for the Moon Festival version should list this mod as a **Requirement** so users see a prompt when installing those mods.
+- Other mods for the Full Moon Fable version should list this mod as a **Requirement** so users see a prompt when installing those mods.
 - Do not place it in `Custom/Mods` — that is a game SDK directory and BepInEx does not read it.
 
 ## Verification
