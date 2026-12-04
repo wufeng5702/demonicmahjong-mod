@@ -53,13 +53,13 @@ Anchors use ratios, so there's no need to readjust when changing resolution or s
 
 - Requires **BepInEx 6 (IL2CPP, x64)**; `be.791` or newer recommended.
 - Put `LingPreview.dll` in `BepInEx\plugins\`.
-- The "月圆奇谭" edition also requires the separately released **Compatibility** startup patch: put `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\`.
+- The Moon Festival edition also requires the separately released **Compatibility** startup patch: put `DemonicMahjong.Compatibility.dll` in `BepInEx\patchers\`.
 - Do not put it in `Custom/Mods`; that is a game SDK directory, not a BepInEx plugin folder.
 
 ## Troubleshooting
 
 ```
-[LingPreview] v<版本> loaded
+[LingPreview] v<version> loaded
 LingPanel active xoffset=0.5 yoffset=0 fontsize=18 detail=full
 ling -> 象灵 … | ▶ 北风  →  南风
 ```
