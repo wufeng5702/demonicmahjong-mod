@@ -33,7 +33,8 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
         else { $acc.Add('[code]'); $inCode = $true }
         continue
     }
-    if ($inCode) { $acc.Add($line); continue }
+    # Nexus 会把代码块里的 [xxx] 当成未知 BBCode 标签并 400；转义左方括号。
+    if ($inCode) { $acc.Add(($line -replace '\[', '&#91;')); continue }
 
     # Markdown 表格在 Nexus BBCode 里没有对应语法：转成「加粗表头 + 列表」。
     if ($line -match '^\s*\|' -and ($i + 1) -lt $lines.Count -and (Is-Separator $lines[$i + 1])) {
@@ -75,4 +76,9 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
 if ($inList) { $acc.Add('[/list]') }
 if ($inCode) { $acc.Add('[/code]') }
 
-[IO.File]::WriteAllText($Out, ($acc -join "`n"), (New-Object System.Text.UTF8Encoding $false))
+$text = $acc -join "`n"
+# 未识别的 [xxx]（如日志里的 [diag] / [probe]）会被 Nexus 当 BBCode 标签，统一转义左括号。
+$text = $text -replace '\[(?!/?(?:b|i|u|list|\*|code|url|img|quote|line)(?:=|\]))([^\]]{1,40})\]', '&#91;$1]'
+# Nexus API 对乘号 × 返回 400，统一换成 ASCII x。
+$text = $text -replace [char]0x00D7, 'x'
+[IO.File]::WriteAllText($Out, $text, (New-Object System.Text.UTF8Encoding $false))
