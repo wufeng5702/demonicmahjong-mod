@@ -1,3 +1,5 @@
+[中文](README.md) | [English](README.en.md)
+
 # SLMenuTrigger — 自动暂停（SL 辅助）
 
 牌堆耗尽时自动比较玩家与 Boss 的分数；如果玩家落后，就暂停游戏，给你时间执行 SL（存档/读档）或重新规划策略。

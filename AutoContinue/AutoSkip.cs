@@ -39,6 +39,9 @@ namespace AutoContinue
         private bool _startGameEnabled = true;
         private List<HotKey> _startGameKeys = new List<HotKey> { HotKey.Keyboard(UnityEngine.InputSystem.Key.Space) };
         private bool _preWarKeysBroken;
+        // 直跳随机卡后开始键的等待窗口：轮播/移动动画未落定前不点开始，避免拿到靠前的初始卡。
+        private float _randomJumpAt = -1f;
+        private float _lastStartDeferLog = -1f;
 
         private float _nextScan;
 
@@ -333,7 +336,9 @@ namespace AutoContinue
                         continue;
                     }
                     selector.OnCardClick(found);
-                    Log?.LogInfo("AutoContinue: prewar jump -> random card index=" + found + "/" + count);
+                    _randomJumpAt = Time.unscaledTime;
+                    Log?.LogInfo("AutoContinue: prewar jump -> random card index=" + found + "/" + count
+                        + " (current=" + selector.currentIndex + ", target=" + selector.randomCharacterIndex + ")");
                 }
             }
             catch (Exception e)
@@ -350,6 +355,39 @@ namespace AutoContinue
         {
             try
             {
+                // 刚直跳过随机卡：等轮播和移动动画落定再点开始，否则游戏可能还停在靠前的初始卡。
+                if (_randomJumpAt >= 0f && Time.unscaledTime - _randomJumpAt < 2f)
+                {
+                    var selectors = UnityEngine.Object.FindObjectsOfType<CharacterSelectorCtrl>();
+                    CharacterSelectorCtrl active = null;
+                    foreach (var s in selectors)
+                    {
+                        if (s != null && s.gameObject.activeInHierarchy) { active = s; break; }
+                    }
+                    if (Time.unscaledTime - _randomJumpAt < 0.15f
+                        || (active != null && (active.startRandomCharacterScroll || active.isAnimPlaying || active.needToMove)))
+                    {
+                        if (Time.unscaledTime - _lastStartDeferLog > 1f)
+                        {
+                            _lastStartDeferLog = Time.unscaledTime;
+                            Log?.LogInfo("AutoContinue: start-game deferred (random scroll not settled)"
+                                + (active == null ? "" : " current=" + active.currentIndex
+                                    + " target=" + active.randomCharacterIndex
+                                    + " scroll=" + active.startRandomCharacterScroll
+                                    + " anim=" + active.isAnimPlaying));
+                        }
+                        return;
+                    }
+                    _randomJumpAt = -1f;
+                    if (active != null)
+                    {
+                        string captain = active.preWarPanelCtrl == null ? "?"
+                            : active.preWarPanelCtrl.curCaptainId.ToString();
+                        Log?.LogInfo("AutoContinue: start-game after random settled current=" + active.currentIndex
+                            + " target=" + active.randomCharacterIndex + " captain=" + captain);
+                    }
+                }
+
                 var btns = UnityEngine.Object.FindObjectsOfType<Button>();
                 foreach (var b in btns)
                 {
@@ -357,7 +395,10 @@ namespace AutoContinue
                     string path = TransformPath.GoPath(b.transform);
                     if (path.IndexOf("PreWar", StringComparison.OrdinalIgnoreCase) < 0) continue;
                     string text = ButtonText(b);
-                    if (UiText.Normalize(text).Contains("开始"))
+                    string norm = UiText.Normalize(text);
+                    // 只认短标签的「开始」按钮：FadeInUI 等说明性按钮的文本里也有「开始地府之旅」，
+                    // 早先用 Contains("开始") 会连它们一起点，可能干扰随机选角。
+                    if (norm.Length <= 8 && norm.Contains("开始"))
                         Click(b, Kind.Start, text);
                 }
             }

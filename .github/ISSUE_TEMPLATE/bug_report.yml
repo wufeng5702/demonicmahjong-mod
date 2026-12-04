@@ -1,0 +1,52 @@
+name: 问题反馈 / Bug report
+description: 报告 Mod 失效、读数错误或崩溃 / Report a broken mod, wrong numbers or a crash
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请尽量附上日志，没有日志很难定位。 / Please attach the log — without it the issue is hard to diagnose.
+  - type: input
+    id: mod
+    attributes:
+      label: Mod 名称 / Mod name
+      placeholder: "ScorePreview"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Mod 版本 / Mod version
+      description: 启动日志中的版本号 / Version from the startup log
+      placeholder: "1.0.1"
+    validations:
+      required: true
+  - type: input
+    id: game_version
+    attributes:
+      label: 游戏版本 / Game version
+      placeholder: "v2.70.0, Unity 6000.3.21f1"
+    validations:
+      required: false
+  - type: textarea
+    id: what
+    attributes:
+      label: 问题 / Problem
+      description: 期望什么、实际发生了什么 / Expected vs actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤 / Reproduction steps
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: 日志 / Log
+      description: 截取 `BepInEx/LogOutput.log` 相关段落 / Paste the relevant lines
+      render: shell
+    validations:
+      required: false

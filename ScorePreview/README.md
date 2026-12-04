@@ -1,3 +1,5 @@
+[中文](README.md) | [English](README.en.md)
+
 # ScorePreview — 分数预览
 
 对局中在屏幕左上角显示**预计得分**，直接读取游戏自己的结果，不修改游戏逻辑。

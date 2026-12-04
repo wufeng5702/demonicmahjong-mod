@@ -1,3 +1,5 @@
+[中文](README.md) | [English](README.en.md)
+
 # DemonicMahjong Mods — 我在地府打麻将 模组合集
 
 为《我在地府打麻将》编写的 **BepInEx 6 (IL2CPP, x64)** 模组合集：分数预览、操作辅助、幻灵台提示、统计 HUD 等。
