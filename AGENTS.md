@@ -143,13 +143,19 @@ grep -aE "ScorePreview|SLMenuTrigger|AutoContinue|LingPreview|ting hook|Error" "
 
 ## 番数真相与 FanNum（最重要）
 
-- 游戏听牌按钮/结算显示的番数 = **小番**。`FanZhongPayload.fan` 是大分值（88/64/16…，
-  不可直接用）；`FanZhongPayload.number` 才是每番种的小番（如 id1/2/7 → num=5/5/5，
-  5+5+5=15 精确等于同刻 FanNum=15番）。
+- 游戏听牌按钮/结算显示的番数 = `FanZhongPayload.fan` 的逐番种求和（实测四归一2 + 门前清2 +
+  七对24 = FanNum 28）。`FanZhongPayload.number` 是另一套数值，**不等于显示番数**
+  （同一手 num=20+15+0=35）。别把 `number` 当小番用。
 - **权威读法：听牌面板每个候选有 `FanNum` TMP（GO 名为 `FanNum`）**，文本如
-  `<color=#75D962>16番`[Count=×4]`。ScoreHud.TryFanNumMin 直接 FindObjectsOfType<TMP_Text>
-  解析「数字+番」，**多等待取最小** → 和牌行。
-- 兜底路径：`payload.number` 求和（`FanSum`），再兜底错误兜底 Comp.Try。
+  `<color=#75D962>16番`[Count=×4]`。ScoreHud.TryFanNums 直接 FindObjectsOfType<TMP_Text>
+  解析「数字+番」，**去重升序** → 和牌行；玩家番加成（FanText）和实时底分/倍率另加。
+  面板未打开时才回退到听牌钩子快照。实测钩子按另一套胡型拆解算出的 42/34 番与 UI 的
+  48 番不一致，且残留 TopScores 会多出一行，所以 UI 必须优先。
+- **显示番数 = `payload.fan` 之和，不是 `payload.number`**（实测：四归一2 + 门前清2 + 七对24 = 28，
+  FanNum=28；同一手 `payload.number` 求和却是 35）。玩家番加成（如马面10）已包含在
+  `GetTotalScore` 元组 Item2：`28 + 10 = 38`，Item2 就是 38，直接采信。
+  `Comp.Try` 用 `GetTotalScore.Item2` 作和牌番数；`FanSum`（`payload.number`）只留 debug 参考。
+  「140番」是槽位 stride 猜错读进了 `next` 指针，不是元组番数问题。
 - 结算公式（多次实证）：`总 = 底分(MultiplyNumbers[0]) × 番数([1]) × 倍率([2])`，
   倍率 = (1+Σ基础倍率) × Π(1+独立倍率)。样本：`150 x 147 x 2.25 = 49,612`、
   `160 x 29 x 2.25 = 10,440`（均与按钮 FanNum 小番同刻一致）。
@@ -243,13 +249,13 @@ grep -aE "ScorePreview|SLMenuTrigger|AutoContinue|LingPreview|ting hook|Error" "
 8. `PlayerRoundStatistics` 继承 `SaintsMonoBehaviour` → 引 `SaintsField.Runtime.dll`；
    读 `TMP_Text` 引 `Unity.TextMeshPro.dll` + `UnityEngine.UI.dll`。csproj 已配好。
 9. **装 dll 前必须关游戏**（文件锁）。
-10. **HashSet.Slot 原生布局漂移**：interop `Slot.value` 偶尔读到脏值（如 854339984）。
-    `FillFromSet` 扫 `base∈{0x18,0x10} × stride∈{12,16} × valOff∈{0,4,8,12}`，
-    **用 `KnownFanIds`（`_fanZhongPayloadList` 的 id 集合）做真值校验**：一个布局读出的 n 个值
-    必须全部落在集合内才算通过，按 distinct 值数选最优（stride 大者优先）。真值集合本身为空
-    （payload 列表未填充的时机窗口）或全部验不过 → 返回 false，调用方**跳过该胡型**
-    （宁可不出预测也不显示错分数）。`slotcfg … verified=…`
-    进日志，`debug=false` 时只留一行 `no layout validated`。
+10. **HashSet.Slot 原生布局固定，不要猜 stride**：数组数据从 `Pointer+0x20` 开始
+    （klass8 + monitor8 + bounds8 + max_length8）；Slot 为 3 个 int
+    `hashCode(0)/next(4)/value(8)`，stride=12。默认比较器下 enum 的 hashCode 就是枚举值，
+    `FillFromSet` 固定读 `Pointer+0x20 + 12*i` 的 hashCode，并用 `KnownFanIds`
+    （`_fanZhongPayloadList` 的 id 集合）逐个校验。旧版扫 `stride∈{12,16}` 且 stride 大者优先，
+    可能把 `next` 指针误当番种 id、凭空多算番；已移除。真值集合为空或验不过 → 返回 false，
+    调用方**跳过该胡型**（宁可不出预测也不显示错分数）。`slots raw` 诊断同样用 `+0x20`/stride12。
 11. **结算数字动画**：`TweenMultiplyNumbersNumber` 改的是文本，动画中 0/1234567/中间值
     （如 `150 x 0 x 2.81`）。计分行用**稳定后的文本**（含 `sprite name` + ReadyNum 才采信），
     只镜像 `LastSettleFactors`，面板关闭(签名→false)即归 `--`。`_curNumbers`/`_totalNumber`

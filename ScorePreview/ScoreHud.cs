@@ -141,35 +141,34 @@ namespace ScorePreview
         }
 
         private static string _lastUiFanRaw = "";
-        /// <summary>直接读游戏听牌面板上每个候选的 FanNum 文本（如「16番」），取最小值。
-        /// 权威：不做任何推算。找不到返回 false。</summary>
-        private static bool TryFanNumMin(out int min)
+        /// <summary>读游戏听牌面板所有 FanNum 文本（如「48番」），去重后升序返回。
+        /// 这是游戏 UI 的权威番数，优先于听牌钩子：钩子可能按另一种胡型拆解算错番数，
+        /// 且残留的 TopScores 会多出一行。找不到返回 false。</summary>
+        private static bool TryFanNums(out System.Collections.Generic.List<int> fans)
         {
-            min = 0;
+            fans = new System.Collections.Generic.List<int>();
             try
             {
                 var arr = CachedTMPs();
-                bool any = false;
                 var raw = new System.Text.StringBuilder();
                 for (int i = 0; i < arr.Length; i++)
                 {
                     var t = arr[i];
                     if (t == null || t.m_text == null) continue;
                     if (t.gameObject.name != "FanNum") continue;
-                    string s = t.m_text;
-                    if (!FanTextParser.TryParseFan(s, out int v)) continue;
-                    any = true;
-                    if (min == 0 || v < min) min = v;
+                    if (!FanTextParser.TryParseFan(t.m_text, out int v)) continue;
+                    if (!fans.Contains(v)) fans.Add(v);
                     if (raw.Length > 0) raw.Append(",");
                     raw.Append(v);
                 }
                 string rr = raw.ToString();
-                if (any && rr != _lastUiFanRaw)
+                if (fans.Count > 0 && rr != _lastUiFanRaw)
                 {
                     _lastUiFanRaw = rr;
-                    Log?.LogInfo("Diag: uiFanMin=" + min + " from [" + rr + "]");
+                    Log?.LogInfo("Diag: uiFans=[" + rr + "]");
                 }
-                return any;
+                fans.Sort();
+                return fans.Count > 0;
             }
             catch (Exception) { return false; }
         }
@@ -242,13 +241,20 @@ namespace ScorePreview
                     settleLine = "计分: " + totalFan + " 番?" + (baseStr.Length > 0 ? " x " + baseStr : "");
             }
 
-            // 和牌行：听牌钩子预测（底分实时 x 番数 x 倍率），按得分取前三。
-            // 没有预测快照时再用游戏听牌面板的 FanNum 作为单项兜底。
+            // 和牌行：优先用游戏听牌面板的 FanNum（权威番数），加上玩家番加成与实时底分/倍率。
+            // 面板未打开时才回退到听牌钩子快照。
             var huLines = new System.Collections.Generic.List<string> { "和牌1: --", "和牌2: --", "和牌3: --" };
             decimal liveMul = LiveMul();
             bool hasMul = liveMul > 0 || (TingSnap.Has && TingSnap.Cur.Mul > 0);
             decimal mul = liveMul > 0 ? liveMul : TingSnap.Cur.Mul;
-            if (hasMul && TingSnap.Cur.TopScores != null && TingSnap.Cur.TopScores.Length > 0)
+            if (hasMul && TryFanNums(out var uiFans))
+            {
+                decimal fanBuff = PlayerFanBuff();
+                for (int i = 0; i < uiFans.Count && i < huLines.Count; i++)
+                    huLines[i] = "和牌" + (i + 1) + ": " + ScoreFormula.MakeEst(
+                        BaseOrLive(), uiFans[i] + fanBuff, mul);
+            }
+            else if (hasMul && TingSnap.Cur.TopScores != null && TingSnap.Cur.TopScores.Length > 0)
             {
                 for (int i = 0; i < TingSnap.Cur.TopScores.Length && i < huLines.Count; i++)
                 {
@@ -257,8 +263,6 @@ namespace ScorePreview
                         item.BaseScore > 0 ? Fmt(item.BaseScore) : LiveBase(), item.MinFan, mul);
                 }
             }
-            else if (hasMul && TryFanNumMin(out int uiFan))
-                huLines[0] = "和牌1: " + ScoreFormula.MakeEst(BaseOrLive(), (decimal)(long)uiFan, mul);
             else if (TingSnap.Has && TingSnap.Cur.MinFan > 0)
                 huLines[0] = "和牌1: " + ScoreFormula.MakeEst(BaseOrLive(), TingSnap.Cur.MinFan, TingSnap.Cur.Mul);
             else
