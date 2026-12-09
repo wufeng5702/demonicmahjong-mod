@@ -221,6 +221,8 @@ namespace ScorePreview
                     }
                 }
 
+                // payload.number 与游戏显示番数不是一回事（实测 20+15+0=35，而 FanNum=28），
+                // 只留作 debug 参考；和牌番数用 GetTotalScore 的 Item2（已含玩家番加成）。
                 long fanSum = FanSum(prs, inner);
                 if (DebugEnabled) Diag("fanSum(" + j + ")=" + fanSum + " inner=" + inner.Count + FanIds(inner));
 
@@ -245,7 +247,7 @@ namespace ScorePreview
                 var wins = ReadTupleWins(t);
                 if (wins != null)
                 {
-                    // 原生内存窗口已实证：+16D=番数(fanSum 精确匹配)、+32D=倍率。
+                    // 原生内存窗口已实证：+0D=底分、+16D=显示番数(含加成)、+32D=倍率。
                     b = wins[0];
                     f = wins[1];
                     m = wins[2];
@@ -287,7 +289,7 @@ namespace ScorePreview
                         candidates.Add(new Prediction { BaseScore = b, MinFan = f, Mul = m });
                 }
 
-                Diag("score: fans=" + inner.Count + " f=" + F(f) + " m=" + F(m)
+                Diag("score: fans=" + inner.Count + " fanSum=" + fanSum + " f=" + F(f) + " m=" + F(m)
                     + " raw=" + t.Item1.ToString() + "/" + t.Item2.ToString() + "/"
                     + t.Item3.ToString() + "/" + t.Item4.ToString());
                 DumpTuple(t, inner.Count, f, m);
@@ -525,11 +527,13 @@ namespace ScorePreview
 
         private static string Hex(int v) => "0x" + v.ToString("X8");
 
-        /// <summary>从 HashSet&lt;FanZhong&gt; 的桶/槽取出全部枚举值。
-        /// interop 的 Slot.value 会读到脏值，所以改走原生内存扫 (base,stride,valOff)。
-        /// 关键：用 knownIds（游戏自己的 _fanZhongPayloadList.id）做真值校验——
-        /// 一个布局读出的 n 个值必须全部落在集合内才算通过；一个都验不过就返回 false，
-        /// 由调用方跳过该胡型。宁可不出预测，也不用猜出来的番数算分。</summary>
+        /// <summary>从 HashSet&lt;FanZhong&gt; 的槽位取出全部枚举值。
+        /// 固定用 Il2Cpp 已实证的布局，不再猜 stride：
+        ///   数组数据从 Pointer+0x20 开始（klass8 + monitor8 + bounds8 + max_length8）；
+        ///   Slot 为 3 个 int：hashCode(0) / next(4) / value(8)，stride=12。
+        /// 默认比较器下 enum 的 hashCode 就是枚举值；这里读 hashCode（旧版已验证），
+        /// 避免 stride=16 的假布局把 next 指针误当番种 id、凭空多算出番。
+        /// knownIds（_fanZhongPayloadList.id）做真值校验，验不过就返回 false。</summary>
         private static bool FillFromSet(HashSet<FanZhong> set,
             Il2CppSystem.Collections.Generic.List<FanZhong> inner,
             System.Collections.Generic.List<int> knownIds)
@@ -548,66 +552,27 @@ namespace ScorePreview
 
             DumpSlotsRaw(set);
 
-            // Il2Cpp 数组布局：obj(0x10) + max_length(8) + 数据区(0x18)；0x10 保留为兼容探测
-            long Pl = slots.Pointer.ToInt64();
-            long[] bases = { 0x18, 0x10 };
-            int[] strides = { 12, 16 };
-            int bestDistinct = -1;
-            int bestB = 0, bestS = 12, bestO = 8;
-            var bestVals = new System.Collections.Generic.List<int>(n);
-
-            for (int bi = 0; bi < bases.Length; bi++)
-                for (int si = 0; si < strides.Length; si++)
-                    for (int oi = 0; oi < 4; oi++)
-                    {
-                        int voff = oi * 4;
-                        var vals = new System.Collections.Generic.List<int>(n);
-                        bool bad = false;
-                        for (int i = 0; i < n; i++)
-                        {
-                            int v;
-                            try { v = Marshal.ReadInt32(new IntPtr(Pl + bases[bi] + (long)i * strides[si] + voff)); }
-                            catch (Exception) { bad = true; break; }
-                            if (v < 0 || v > 1024) { bad = true; break; }
-                            if (knownIds.Count > 0 && knownIds.IndexOf(v) < 0) { bad = true; break; }
-                            vals.Add(v);
-                        }
-                        if (bad) continue;
-
-                        int distinct = 0;
-                        for (int a = 0; a < vals.Count; a++)
-                        {
-                            bool dup = false;
-                            for (int b = a + 1; b < vals.Count; b++)
-                                if (vals[b] == vals[a]) { dup = true; break; }
-                            if (!dup) distinct++;
-                        }
-                        if (distinct > bestDistinct || (distinct == bestDistinct && strides[si] > bestS))
-                        {
-                            bestDistinct = distinct;
-                            bestB = bi; bestS = strides[si]; bestO = voff;
-                            bestVals = vals;
-                        }
-                    }
-
-            if (bestDistinct < 0)
+            long dataStart = slots.Pointer.ToInt64() + 0x20;
+            var vals = new System.Collections.Generic.List<int>(n);
+            for (int i = 0; i < n; i++)
             {
-                Diag("slotcfg: no layout validated n=" + n + " known=" + knownIds.Count);
-                return false;
+                int v;
+                try { v = Marshal.ReadInt32(new IntPtr(dataStart + 12L * i)); }
+                catch (Exception) { return false; }
+                if (v < 0 || v > 1024) { Diag("slotcfg: bad id " + v + " at " + i); return false; }
+                if (knownIds.IndexOf(v) < 0) { Diag("slotcfg: unknown id " + v + " at " + i); return false; }
+                vals.Add(v);
             }
 
-            for (int i = 0; i < bestVals.Count; i++) inner.Add((FanZhong)bestVals[i]);
+            for (int i = 0; i < vals.Count; i++) inner.Add((FanZhong)vals[i]);
 
             if (DebugEnabled)
             {
-                var sb = new System.Text.StringBuilder("slotcfg base=");
-                sb.Append(bases[bestB].ToString("X")).Append(" stride=").Append(bestS)
-                  .Append(" valOff=").Append(bestO).Append(" distinct=").Append(bestDistinct)
-                  .Append(" verified=").Append(knownIds.Count > 0).Append(" vals=[");
-                for (int i = 0; i < bestVals.Count; i++)
+                var sb = new System.Text.StringBuilder("slotcfg stride=12 ids=[");
+                for (int i = 0; i < vals.Count; i++)
                 {
                     if (i > 0) sb.Append(",");
-                    sb.Append(i).Append(":").Append(bestVals[i]);
+                    sb.Append(i).Append(":").Append(vals[i]);
                 }
                 sb.Append("]");
                 Diag(sb.ToString());
@@ -623,15 +588,15 @@ namespace ScorePreview
                 var slots = set._slots;
                 if (slots == null) return;
                 var sb = new System.Text.StringBuilder("slots raw: ");
-                long p = slots.Pointer.ToInt64() + 0x10;
+                long p = slots.Pointer.ToInt64() + 0x20;
                 for (int i = 0; i < Math.Min(set._count, 6); i++)
                 {
-                    sb.Append("[s").Append(i).Append(" h=").Append(slots[i].hashCode);
-                    for (int k = 0; k < 4; k++)
+                    sb.Append("[s").Append(i);
+                    for (int k = 0; k < 3; k++)
                     {
                         int w = 0;
-                        try { w = Marshal.ReadInt32(new IntPtr(p + (long)i * 16 + k * 4)); } catch (Exception) { }
-                        sb.Append(" +").Append(k * 4).Append("=").Append(w);
+                        try { w = Marshal.ReadInt32(new IntPtr(p + 12L * i + k * 4)); } catch (Exception) { }
+                        sb.Append(k == 0 ? " h=" : k == 1 ? " n=" : " v=").Append(w);
                     }
                     sb.Append("] ");
                 }
