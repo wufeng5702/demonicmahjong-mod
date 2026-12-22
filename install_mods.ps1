@@ -16,7 +16,8 @@
     -SkipBepInEx      安装时跳过 BepInEx 依赖安装（仅装 mod 本体）
     -CheckUpdate     检查最新 Release、当前项目和已安装 Mod 的版本
     -Update          下载最新 Release，调用新版安装器更新已安装的旧版 Mod
-   -GameDir <string> 手动指定游戏目录（默认自动探测：Steam 注册表/libraryfolders → 仓库根 .env）
+   -GameDir <string> 手动指定游戏目录（优先级：本参数 > 仓库根 .env > 自动探测 Steam/Epic；
+                      Steam 与 Epic 都装时逐个处理）
    -Compiler <auto|sdk|csc>  编译 mod 用的编译器。auto(默认)=有 .NET SDK 用 SDK，
                              没有则用 release 包自带的 tools\compiler（csc + net6.0 引用程序集）
 
@@ -115,37 +116,102 @@ function Get-SteamLibraries {
     return $list | Select-Object -Unique
 }
 
-function Find-GameDir {
-    foreach ($lib in Get-SteamLibraries) {
-        $cand = Join-Path $lib "steamapps\common\DemonicMahjong"
-        if (Test-IsGameDir $cand) { return $cand }
-    }
-    # 仓库根 .env
-    $envf = Join-Path $scriptRoot ".env"
-    if (Test-Path $envf) {
-        foreach ($line in Get-Content $envf) {
-            if ($line -match '^\s*DEMONIC_MAHJONG_DIR\s*=\s*"?([^"\r\n]+)"?\s*$') {
-                if (Test-IsGameDir $matches[1]) { return $matches[1] }
+function Get-EpicInstallDirs {
+    # 本机 Epic 启动器记录的安装目录。新版 eglv2 用 installations.jsonl（追加写入），
+    # 旧版用 ProgramData 下每个游戏一份 .item 清单 + LauncherInstalled.dat。
+    param(
+        [string]$LocalAppData = $env:LOCALAPPDATA,
+        [string]$ProgramData = $env:ProgramData
+    )
+    $list = New-Object System.Collections.ArrayList
+    $jsonl = Join-Path $LocalAppData "com.epicgames.eglv2\installations.jsonl"
+    if (Test-Path -LiteralPath $jsonl) {
+        foreach ($line in (Get-Content -LiteralPath $jsonl -ErrorAction SilentlyContinue)) {
+            if ([string]::IsNullOrWhiteSpace($line)) { continue }
+            try {
+                $entry = $line | ConvertFrom-Json
+                # 同一安装会有多行（下载中 complete=false，完成后 true），只取完整安装
+                if ($entry.complete -and $entry.dir) { [void]$list.Add([string]$entry.dir) }
             }
+            catch {}
+        }
+    }
+    $manifests = Join-Path $ProgramData "Epic\EpicGamesLauncher\Data\Manifests"
+    if (Test-Path -LiteralPath $manifests) {
+        foreach ($file in (Get-ChildItem -LiteralPath $manifests -Filter *.item -File -ErrorAction SilentlyContinue)) {
+            try {
+                $item = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json
+                if ($item.InstallLocation) { [void]$list.Add([string]$item.InstallLocation) }
+            }
+            catch {}
+        }
+    }
+    $installed = Join-Path $ProgramData "Epic\UnrealEngineLauncher\LauncherInstalled.dat"
+    if (Test-Path -LiteralPath $installed) {
+        try {
+            $data = Get-Content -LiteralPath $installed -Raw | ConvertFrom-Json
+            foreach ($entry in $data.InstallationList) {
+                if ($entry.InstallLocation) { [void]$list.Add([string]$entry.InstallLocation) }
+            }
+        }
+        catch {}
+    }
+    return $list | Select-Object -Unique
+}
+
+function Get-ConfiguredGameDir {
+    # 仓库根 .env 里显式配置的游戏目录，优先于商店自动探测
+    param([string]$Root = $scriptRoot)
+    $envf = Join-Path $Root ".env"
+    if (-not (Test-Path $envf)) { return $null }
+    foreach ($line in Get-Content $envf) {
+        if ($line -match '^\s*DEMONIC_MAHJONG_DIR\s*=\s*"?([^"\r\n]+)"?\s*$') {
+            $dir = $matches[1].Trim()
+            if (Test-IsGameDir $dir) { return $dir }
         }
     }
     return $null
 }
 
-function Resolve-GameDir {
+function Find-GameDirs {
+    # 自动探测全部有效安装（Steam + Epic），去重
+    $list = New-Object System.Collections.ArrayList
+    foreach ($lib in Get-SteamLibraries) {
+        $cand = Join-Path $lib "steamapps\common\DemonicMahjong"
+        if (Test-IsGameDir $cand) { [void]$list.Add($cand) }
+    }
+    foreach ($cand in Get-EpicInstallDirs) {
+        if (Test-IsGameDir $cand) { [void]$list.Add($cand) }
+    }
+    return @($list | Select-Object -Unique)
+}
+
+function Resolve-GameDirs {
+    # 返回要操作的全部游戏目录：-GameDir > .env > 自动探测（可能有 Steam 与 Epic 两份）
+    param([switch]$NoPrompt)
     if ($GameDir -ne "") {
         if (-not (Test-IsGameDir $GameDir)) { throw "目录不是游戏目录: $GameDir" }
-        return $GameDir
+        return @($GameDir)
     }
-    $auto = Find-GameDir
-    if ($auto) {
-        Write-Host "自动识别游戏目录: $auto" -ForegroundColor Green
+    $configured = Get-ConfiguredGameDir
+    if ($configured) {
+        Write-Host "使用 .env 配置的游戏目录: $configured" -ForegroundColor Green
+        return @($configured)
+    }
+    $auto = @(Find-GameDirs)
+    if ($auto.Count -gt 0) {
+        if ($auto.Count -eq 1) { Write-Host "自动识别游戏目录: $($auto[0])" -ForegroundColor Green }
+        else {
+            Write-Host "检测到 $($auto.Count) 个游戏安装，将依次处理:" -ForegroundColor Green
+            foreach ($dir in $auto) { Write-Host "  - $dir" }
+        }
         return $auto
     }
-    $manual = Read-Input "未找到 Steam 安装，请输入游戏目录（或回车取消）"
-    if ([string]::IsNullOrWhiteSpace($manual)) { return $null }
+    if ($NoPrompt) { return @() }
+    $manual = Read-Input "未找到 Steam/Epic 安装，请输入游戏目录（或回车取消）"
+    if ([string]::IsNullOrWhiteSpace($manual)) { return @() }
     if (-not (Test-IsGameDir $manual)) { throw "目录不是游戏目录: $manual" }
-    return $manual
+    return @($manual)
 }
 
 function Ask-Mods([switch]$AllowUpdate) {
@@ -298,9 +364,14 @@ function Invoke-ReleaseInstaller([string]$root, [string]$game, [object[]]$target
 }
 
 function Invoke-ModUpdate([switch]$CheckOnly) {
+    $games = @(Resolve-GameDirs -NoPrompt:$CheckOnly)
+    if (-not $CheckOnly -and $games.Count -eq 0) { throw '未确定游戏目录，无法更新。' }
+    if ($CheckOnly -and $games.Count -eq 0) { Invoke-ModUpdateForGame $null -CheckOnly; return }
+    foreach ($game in $games) { Invoke-ModUpdateForGame $game -CheckOnly:$CheckOnly }
+}
+
+function Invoke-ModUpdateForGame([string]$game, [switch]$CheckOnly) {
     $projectVersion = Get-ProjectVersion $scriptRoot
-    $game = if ($CheckOnly -and -not $GameDir) { Find-GameDir } else { Resolve-GameDir }
-    if (-not $CheckOnly -and -not $game) { throw '未确定游戏目录，无法更新。' }
     $installed = @(if ($game) { Get-InstalledMods $game })
     if (-not $CheckOnly) {
         if (-not $installed.Count) { Write-Host '[更新] 未发现已安装的本仓库 Mod。'; return }
@@ -1032,21 +1103,24 @@ if ($Uninstall) {
     catch { Write-Host "编号读取失败：$($_.Exception.Message)" -ForegroundColor Red; Pause-Exit 1 }
     if ($sel.Count -eq 0) { Write-Host "未选择任何 mod，已取消卸载。" -ForegroundColor Yellow; Pause-Exit 0 }
     Write-Host ("[卸载] 已选择: " + (($sel.Project) -join ", ")) -ForegroundColor Cyan
-    $game = Resolve-GameDir
-    if (-not $game) { Write-Host "未确定游戏目录，退出。" -ForegroundColor Red; Pause-Exit 1 }
-    foreach ($m in $sel) { Uninstall-Mod $m $game }
-    # 官方已修复 DLC 交互问题：卸载时同样顺带清理已下架的 DlcBugFix
-    Remove-ObsoleteMods $game
-    if ($RemoveBepInEx) {
-        $confirm = Read-Input "确认删除整个 BepInEx 框架与前置(winhttp/doorstop/dotnet)? [y/N]"
-        if ([string]$confirm -match '^y') {
-            Remove-Item (Join-Path $game "BepInEx") -Recurse -Force -ErrorAction SilentlyContinue
-            foreach ($f in @("winhttp.dll", "doorstop_config.ini", "dotnet")) {
-                Remove-Item (Join-Path $game $f) -Recurse -Force -ErrorAction SilentlyContinue
+    $games = @(Resolve-GameDirs)
+    if ($games.Count -eq 0) { Write-Host "未确定游戏目录，退出。" -ForegroundColor Red; Pause-Exit 1 }
+    foreach ($game in $games) {
+        if ($games.Count -gt 1) { Write-Host "[卸载] 游戏目录: $game" -ForegroundColor Cyan }
+        foreach ($m in $sel) { Uninstall-Mod $m $game }
+        # 官方已修复 DLC 交互问题：卸载时同样顺带清理已下架的 DlcBugFix
+        Remove-ObsoleteMods $game
+        if ($RemoveBepInEx) {
+            $confirm = Read-Input "确认删除 $game 的整个 BepInEx 框架与前置(winhttp/doorstop/dotnet)? [y/N]"
+            if ([string]$confirm -match '^y') {
+                Remove-Item (Join-Path $game "BepInEx") -Recurse -Force -ErrorAction SilentlyContinue
+                foreach ($f in @("winhttp.dll", "doorstop_config.ini", "dotnet")) {
+                    Remove-Item (Join-Path $game $f) -Recurse -Force -ErrorAction SilentlyContinue
+                }
+                Write-Host "[卸载] BepInEx 框架已删除。" -ForegroundColor Green
             }
-            Write-Host "[卸载] BepInEx 框架已删除。" -ForegroundColor Green
+            else { Write-Host "[卸载] 未确认删除，保留 BepInEx 框架。" -ForegroundColor Yellow }
         }
-        else { Write-Host "[卸载] 未确认删除，保留 BepInEx 框架。" -ForegroundColor Yellow }
     }
     Write-Host "卸载完成。" -ForegroundColor Green
     Pause-Exit 0
@@ -1068,47 +1142,51 @@ if ($sel.Count -eq 0) {
 }
 Write-Host ("已选择: " + (($sel.Project) -join ", ")) -ForegroundColor Cyan
 
-$game = Resolve-GameDir
-if (-not $game) { Write-Host "未确定游戏目录，退出。" -ForegroundColor Red; Pause-Exit 1 }
+$games = @(Resolve-GameDirs)
+if ($games.Count -eq 0) { Write-Host "未确定游戏目录，退出。" -ForegroundColor Red; Pause-Exit 1 }
 
 if (Get-Process -Name "Demonic Mahjong" -ErrorAction SilentlyContinue) {
     Write-Host "游戏正在运行，请先关闭游戏再安装。" -ForegroundColor Red
     Pause-Exit 1
 }
 
-# 官方已修复 DLC 交互问题：顺带清理已下架的 DlcBugFix
-Remove-ObsoleteMods $game
+$fail = @()
+foreach ($game in $games) {
+    if ($games.Count -gt 1) { Write-Host "[目录] 游戏目录: $game" -ForegroundColor Cyan }
 
-if (-not $SkipBepInEx) {
-    if (-not (Install-BepInEx $game)) {
-        Write-Host "BepInEx 依赖安装失败，中止。可用 -SkipBepInEx 跳过。" -ForegroundColor Red
+    # 官方已修复 DLC 交互问题：顺带清理已下架的 DlcBugFix
+    Remove-ObsoleteMods $game
+
+    if (-not $SkipBepInEx) {
+        if (-not (Install-BepInEx $game)) {
+            Write-Host "BepInEx 依赖安装失败，中止。可用 -SkipBepInEx 跳过。" -ForegroundColor Red
+            Pause-Exit 1
+        }
+    }
+    else {
+        Write-Host "[依赖] 已跳过 BepInEx 安装（-SkipBepInEx）。" -ForegroundColor DarkGray
+    }
+
+    # 隐藏 BepInEx 控制台（无论是否新装）
+    Disable-Console $game
+
+    # 兼容补丁必须先安装：普通 mod 的 Load 晚于框架自身的 Unity 日志委托注册。
+    try {
+        Publish-Mod ([pscustomobject]@{ Project = "Compatibility"; Dll = "DemonicMahjong.Compatibility.dll" }) $game -Patcher
+    }
+    catch {
+        Write-Host "启动兼容补丁安装失败：$($_.Exception.Message)" -ForegroundColor Red
         Pause-Exit 1
     }
-}
-else {
-    Write-Host "[依赖] 已跳过 BepInEx 安装（-SkipBepInEx）。" -ForegroundColor DarkGray
-}
 
-# 隐藏 BepInEx 控制台（无论是否新装）
-Disable-Console $game
+    # 启动时让 BepInEx 检查版本并重建 interop；失败必须中止，不能仅判断目录存在。
+    if (-not (Invoke-AutoGenerateInterop $game)) { Pause-Exit 1 }
+    # 首次启动才生成配置，因此检查后再隐藏一次控制台。
+    Disable-Console $game
 
-# 兼容补丁必须先安装：普通 mod 的 Load 晚于框架自身的 Unity 日志委托注册。
-try {
-    Publish-Mod ([pscustomobject]@{ Project = "Compatibility"; Dll = "DemonicMahjong.Compatibility.dll" }) $game -Patcher
-}
-catch {
-    Write-Host "启动兼容补丁安装失败：$($_.Exception.Message)" -ForegroundColor Red
-    Pause-Exit 1
-}
-
-# 启动时让 BepInEx 检查版本并重建 interop；失败必须中止，不能仅判断目录存在。
-if (-not (Invoke-AutoGenerateInterop $game)) { Pause-Exit 1 }
-# 首次启动才生成配置，因此检查后再隐藏一次控制台。
-Disable-Console $game
-
-$fail = @()
-foreach ($m in $sel) {
-    try { Publish-Mod $m $game } catch { Write-Host "[mod] 失败: $($_.Exception.Message)" -ForegroundColor Red; $fail += $m.Project }
+    foreach ($m in $sel) {
+        try { Publish-Mod $m $game } catch { Write-Host "[mod] 失败: $($_.Exception.Message)" -ForegroundColor Red; $fail += $m.Project }
+    }
 }
 
 if ($fail.Count -gt 0) {
