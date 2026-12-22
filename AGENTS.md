@@ -71,8 +71,8 @@ mod/
 ## 构建 / 安装 / 验证循环
 
 ```powershell
-# 游戏目录来源：命令行参数 > 环境变量 DEMONIC_MAHJONG_DIR > .env 同名字段 > 旧硬编码兜底
-# 1) 一键安装/卸载（交互式选 mod + Steam 自动探测 + BepInEx 依赖自动补装）
+# 游戏目录来源：-GameDir > 仓库根 .env > 自动探测 Steam/Epic（都装时逐个安装）
+# 1) 一键安装/卸载（交互式选 mod + Steam/Epic 自动探测 + BepInEx 依赖自动补装）
 #    BepInEx 版本探测：读 core\BepInEx.Core.dll 的 ProductVersion 取 be 构建号，低于 be.791 会询问
 #    是否覆盖升级（升级前清 core/patchers，保留 config/plugins/interop，升级后清 cache 并复核版本）
 .\install_mods.bat

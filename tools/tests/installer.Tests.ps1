@@ -151,6 +151,57 @@ try {
         try { Parse-Mods $inputText | Out-Null } catch { $threw = $true }
         Assert-True $threw "Invalid selection silently accepted: $inputText"
     }
+    # Epic 安装探测：eglv2 installations.jsonl（只取 complete）、旧版 .item 清单与 LauncherInstalled.dat
+    $epicLocal = Join-Path $root 'epic-local'
+    $epicData = Join-Path $root 'epic-data'
+    $epicJsonlDir = Join-Path $epicLocal 'com.epicgames.eglv2'
+    $epicManifests = Join-Path $epicData 'Epic\EpicGamesLauncher\Data\Manifests'
+    $epicLegacy = Join-Path $epicData 'Epic\UnrealEngineLauncher'
+    New-Item -ItemType Directory -Path $epicJsonlDir, $epicManifests, $epicLegacy -Force | Out-Null
+    $epicGame1 = Join-Path $root 'Epic Game One'
+    $epicGame2 = Join-Path $root 'Epic Game Two'
+    [IO.File]::WriteAllLines((Join-Path $epicJsonlDir 'installations.jsonl'), [string[]]@(
+        (ConvertTo-Json @{ installationId = 'A'; complete = $false; dir = (Join-Path $root 'downloading') } -Compress),
+        (ConvertTo-Json @{ installationId = 'A'; complete = $true; dir = $epicGame1 } -Compress),
+        'not json'
+    ))
+    [IO.File]::WriteAllText((Join-Path $epicManifests 'game.item'), (ConvertTo-Json @{ InstallLocation = $epicGame2 } -Compress))
+    [IO.File]::WriteAllText((Join-Path $epicManifests 'broken.item'), 'not json')
+    [IO.File]::WriteAllText((Join-Path $epicLegacy 'LauncherInstalled.dat'), (ConvertTo-Json @{ InstallationList = @(@{ InstallLocation = $epicGame1 }) } -Compress))
+    $epicDirs = @(Get-EpicInstallDirs -LocalAppData $epicLocal -ProgramData $epicData)
+    Assert-True ($epicDirs -contains $epicGame1) 'Epic eglv2 installation not detected'
+    Assert-True ($epicDirs -contains $epicGame2) 'Legacy Epic manifest not detected'
+    Assert-True ($epicDirs.Count -eq 2) "Epic installations not deduplicated or incomplete accepted: $($epicDirs -join ', ')"
+    Assert-True (-not (Get-EpicInstallDirs -LocalAppData (Join-Path $root 'none') -ProgramData (Join-Path $root 'none'))) 'Missing Epic data returned installations'
+    New-Item -ItemType Directory -Path $epicGame1 -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $epicGame1 'Demonic Mahjong.exe'), 'fixture')
+    [IO.File]::WriteAllText((Join-Path $epicGame1 'GameAssembly.dll'), 'fixture')
+    Assert-True (Test-IsGameDir $epicGame1) 'Epic game directory rejected'
+    Assert-True (-not (Test-IsGameDir $epicGame2)) 'Directory without game files accepted'
+    # 目录优先级：-GameDir > 仓库根 .env > 自动探测
+    $envRoot = Join-Path $root 'env-root'
+    New-Item -ItemType Directory -Path $envRoot -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $envRoot '.env'), "DEMONIC_MAHJONG_DIR=`"$epicGame1`"`n")
+    Assert-True ((Get-ConfiguredGameDir -Root $envRoot) -eq $epicGame1) '.env game dir not used'
+    [IO.File]::WriteAllText((Join-Path $envRoot '.env'), "DEMONIC_MAHJONG_DIR=$(Join-Path $root 'missing')`n")
+    Assert-True (-not (Get-ConfiguredGameDir -Root $envRoot)) 'Invalid .env game dir accepted'
+    New-Item -ItemType Directory -Path $epicGame2 -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $epicGame2 'Demonic Mahjong.exe'), 'fixture')
+    [IO.File]::WriteAllText((Join-Path $epicGame2 'GameAssembly.dll'), 'fixture')
+    $savedRoot = $scriptRoot
+    $savedGameDir = $GameDir
+    try {
+        $scriptRoot = $envRoot
+        $GameDir = ''
+        [IO.File]::WriteAllText((Join-Path $envRoot '.env'), "DEMONIC_MAHJONG_DIR=$epicGame1`n")
+        Assert-True ((@(Resolve-GameDirs)[0]) -eq $epicGame1) '.env did not take priority over auto detection'
+        $GameDir = $epicGame2
+        Assert-True ((@(Resolve-GameDirs)[0]) -eq $epicGame2) '-GameDir did not take priority over .env'
+    }
+    finally {
+        $scriptRoot = $savedRoot
+        $GameDir = $savedGameDir
+    }
     Write-Host "Installer tests passed ($script:passed assertions)." -ForegroundColor Green
 }
 finally {
