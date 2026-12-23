@@ -710,8 +710,20 @@ function Get-CsprojInfo([string]$projDir, [string]$game) {
         $full = if ([System.IO.Path]::IsPathRooted($pattern)) { $pattern } else { Join-Path $projDir $pattern }
         $base = Split-Path -Parent $full
         $leaf = Split-Path -Leaf $full
+        # Exclude 与 Include 同语义（如 ..\Shared\GitVersion.cs），必须逐项排除，
+        # 否则 Mod 自己的 GitVersion.cs 会和 Shared 的同名类重复。
+        $excludes = @()
+        foreach ($ex in @($c.Exclude)) {
+            if (-not $ex) { continue }
+            $expat = "$ex" -replace '/', '\'
+            $exfull = if ([System.IO.Path]::IsPathRooted($expat)) { $expat } else { Join-Path $projDir $expat }
+            $excludes += [System.IO.Path]::GetFullPath($exfull)
+        }
         if (Test-Path -LiteralPath $base) {
-            foreach ($f in Get-ChildItem -Path $base -Filter $leaf -File) { $sources += $f.FullName }
+            foreach ($f in Get-ChildItem -Path $base -Filter $leaf -File) {
+                if (@($excludes | Where-Object { $f.FullName -like $_ }).Count -gt 0) { continue }
+                $sources += $f.FullName
+            }
         }
     }
 
