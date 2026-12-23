@@ -202,6 +202,23 @@ try {
         $scriptRoot = $savedRoot
         $GameDir = $savedGameDir
     }
+    # csc 路径必须遵守 csproj 的 Compile Exclude（否则 Shared 与 Mod 的同名 GitVersion 冲突）
+    $cscProj = Join-Path $root 'csc-proj'
+    $cscShared = Join-Path $root 'csc-shared'
+    New-Item -ItemType Directory -Path $cscProj, $cscShared -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $cscShared 'GitVersion.cs'), 'class GitVersion {}')
+    [IO.File]::WriteAllText((Join-Path $cscShared 'Helper.cs'), 'class Helper {}')
+    [IO.File]::WriteAllText((Join-Path $cscProj 'Mod.cs'), 'class Mod {}')
+    [IO.File]::WriteAllText((Join-Path $cscProj 'Mod.csproj'), @"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net6.0</TargetFramework></PropertyGroup>
+  <ItemGroup><Compile Include="..\csc-shared\*.cs" Exclude="..\csc-shared\GitVersion.cs" /></ItemGroup>
+</Project>
+"@)
+    $csprojInfo = Get-CsprojInfo $cscProj 'C:\game'
+    $sourceNames = @($csprojInfo.Sources | ForEach-Object { Split-Path -Leaf $_ })
+    Assert-True (($sourceNames -contains 'Helper.cs') -and ($sourceNames -contains 'Mod.cs')) 'Compile Include was not expanded'
+    Assert-True (-not ($sourceNames -contains 'GitVersion.cs')) 'Compile Exclude was ignored'
     Write-Host "Installer tests passed ($script:passed assertions)." -ForegroundColor Green
 }
 finally {
